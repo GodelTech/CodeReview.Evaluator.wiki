@@ -22,10 +22,12 @@ Evaluation manifest contains two top level sections: `queries` and `requests`.
 
 There several request types which are supported by evalutor:
 
-* `Scalar` is **default** type. It means that query produces single value as result.
-* `Object` type specifies that query result is single object. Each column of result becomes a property of JSON document. 
-* `Collection` type specifies that query returns list of objects. Each column of result becomes a property of object. All objects are mapped to JSON array.
-* `NoResult` type is special type which doesn't return any results. Queries of this type might be used when non-select queries need to be executed. For example it might be DDL or DDM queries (`DELETE`, `UPDATE`, `CREATE` and etc.). These queries might be useful when data stored in SQLite database requires additional processing before select statements are executed. It's recommended to put requests of this type in the begining of `requests` collection. As result these requests are executed before select statements.
+|Parameter Type|Is Default|Description|
+|-|-|--|
+|`Scalar`|True|Request produces single value as result.|
+|`Object`|False|Result is single object. Each column of result becomes a property of JSON document.|
+|`Collection`|False|Request returns list of objects. Each column of result becomes a property of object. All objects are mapped to JSON array.|
+|`NoResult`|False|Requests of this type might be used when non-select queries need to be executed. For example it might be DDL or DDM queries (`DELETE`, `UPDATE`, `CREATE` and etc.). These queries might be useful when data stored in SQLite database requires additional processing before select statements are executed. It's recommended to put requests of this type in the begining of `requests` collection. As result these requests are executed before select statements.|
 
 #### Scalar Type Example
 
@@ -101,6 +103,62 @@ Result:
 ```
 
 ### Request Settings
+
+Request has number of settings. Majority of them have default values but in certain cases it these parameters might be useful:
+
+Here are few parameters with all parameters specified:
+
+```yaml
+queries:
+  query1:
+    query: SELECT * FROM Issues WHERE RuleId = $RuleId
+  query2:
+    query: SELECT COUNT(*) FROM Issues WHERE Category = $Category
+requests:
+  inlineQuery:
+    query: SELECT COUNT(*) FROM Issues WHERE Id = $IssueId
+    type: Scalar
+    addToOutput: true
+    parameters:
+      IssueId:
+        value: 123
+        isNull: false
+        isInt: true
+        isValueRef: false
+    ranges:
+      red:
+        end: 100
+      amber:
+        start: 100
+        end: 200
+      green:
+        start: 300
+  queryReference:
+    queryRef: query2
+    type: Object
+    addToOutput: true
+    parameters:
+      IssueId: 123
+```
+Request properties with description can be found in the following table:
+
+|Parameter|Default Value|Description|
+|-|-|-|
+|`query`||Text of inline query. This property is mutualy exclusive with property `queryRef`. If body properties are defined `query` is used.|
+|`queryRef`||Name of query in `queries` collection. This property mutually exclusive with property `query`|
+|`type`|`Scalar`|Defines result type of request.|
+|`addToOutput`|`True`|Specifies if request results must be added to output. `False` might be used for requests which produce parameter value for other requests. By default all results are added to output|
+|`parameters`||Collection of parameters which needs to be passed to request. |
+
+
+`parameters` collection is optional section of request. It might be used to provide values for parametrized SQL queries. The following properties are available for parameter:
+
+|Property|Default Value|Description|
+|-|-|-|
+|`value`||Value to use for parameterized query. By default all values have .NET type `string`|
+|`isNull`|`False`|Specifies if `DBNull.Value` must be passed to command. This property takes priority over `value` property.|
+|`isInt`|`False`|Performs conversion of string value into .NET type `long` before passing this value to SQL command|
+|`isValueRef`||Reference to **scalar** request result. Result of request (e.g. single value) is passed to parameter value.|
 
 
 ### Example
