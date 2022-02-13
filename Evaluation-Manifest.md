@@ -10,6 +10,99 @@ One of features available in **CodeReview.Evaluator** is ability to execute quer
 
 Data specified in SQLite database can be used to SQL query execution. Execution result is persisted in form of JSON document.
 
+### Queries vs Requests
+
+Evaluation manifest contains two top level sections: `queries` and `requests`.
+
+* `queries` section defines list of queries which are later can be referred by requests using `queryRef` property. To some extend this section is collection of named queries. This solution allows to avoid query duplication when same query is used by multiple requests with different parameters.
+
+* `requests` is named collection requests which are executed during evaluation. Each require may have inline query defined by `query` property or may refer to existing query via `queryRef` property.
+
+### Request Types
+
+There several request types which are supported by evalutor:
+
+* `Scalar` is **default** type. It means that query produces single value as result.
+* `Object` type specifies that query result is single object. Each column of result becomes a property of JSON document. 
+* `Collection` type specifies that query returns list of objects. Each column of result becomes a property of object. All objects are mapped to JSON array.
+* `NoResult` type is special type which doesn't return any results. Queries of this type might be used when non-select queries need to be executed. For example it might be DDL or DDM queries (`DELETE`, `UPDATE`, `CREATE` and etc.). These queries might be useful when data stored in SQLite database requires additional processing before select statements are executed. It's recommended to put requests of this type in the begining of `requests` collection. As result these requests are executed before select statements.
+
+#### Scalar Type Example
+
+Manifest:
+
+```yaml
+requests:
+  totalIssueCount:
+    query: SELECT COUNT(*) FROM Issues
+    type: Scalar
+```
+
+Result:
+
+```json
+{
+  "totalIssueCount": 2266
+}
+```
+
+#### Object Type Example
+
+Manifest:
+
+```yaml
+requests:
+  topIssue:
+    query: SELECT * FROM Issues ORDER BY Id LIMIT 1
+    type: Object
+```
+
+Result:
+
+```json
+{
+  "topIssue": {
+    "id": 1,
+    "ruleId": "RedundantUsingDirective",
+    "level": "Warning",
+    "title": "Redundancies in Code",
+    "message": "Using directive is not required by the code and can be safely removed",
+    "description": "Redundant using directive",
+    "category": "Redundancies in Code"
+  }
+}
+```
+#### Collection Type Example
+
+Manifest:
+
+```yaml
+requests:
+  issueCountByCategory:
+    query: SELECT Category, COUNT(*) AS IssueCount FROM Issues GROUP BY Category
+    type: Collection
+```
+
+Result:
+
+```json
+{
+  "issueCountByCategory": [
+    {
+      "category": "Common Practices and Code Improvements",
+      "issueCount": 18
+    },
+    {
+      "category": "Potential Code Quality Issues",
+      "issueCount": 102
+    }
+  ]
+}
+```
+
+### Request Settings
+
+
 ### Example
 
 Let's assume that SQLite database contains issue statics for .NET project. Evaluation manifest is used to calculate metrics based on data stored in database. Manifest may look like this:
@@ -130,13 +223,3 @@ Evaluation result may look as follows:
 }
 ```
 It could be seen that manifest is list of queries which are executed in the same order as they are defined in manifest. Name of each query becames a key of result in output document.
-
-Detailed information about queries and available settings is described below.
-
-### Queries vs Requests
-
-
-### Request Types
-
-
-### Request Settings
